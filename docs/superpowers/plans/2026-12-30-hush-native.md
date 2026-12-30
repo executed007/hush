@@ -52,8 +52,10 @@
 
 ### Task 3: Checkpoint
 
-- [ ] Ask the owner before linking: main or spare number, and helper ready.
-- [ ] Count calls to each attachment point with the helper; record counts only. Check the receipt queue after a restart.
+- [x] Ask the owner before linking: main or spare number, and helper ready.
+- [x] Count calls to each attachment point with the helper; record counts only. Check the receipt queue after a restart.
+  - 2026-12-30, one-to-one chat: ticks, typing (1), recording (2, repeated every 0.1 s), stopped (0) and delete for everyone (chat open and closed) each reached their function. Other tick paths carried nothing.
+  - Groups not tested, by the owner's choice. A withheld tick being sent after a restart can only be tested once ticks are blocked (Task 5).
 - [ ] Stop and report. Do not start Task 4 if one is wrong without the owner's decision.
 
 ### Task 4: Features and settings
