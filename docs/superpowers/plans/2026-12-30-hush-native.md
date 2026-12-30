@@ -73,4 +73,5 @@
 **Files:** Create `native/swap.sh` (`install`, `undo`).
 
 - [ ] Test on stand-in folders: install, undo, interrupted install, and refusing to overwrite an existing backup.
+- [ ] Refuse a build made with `HUSH_COUNT` or `HUSH_DEBUG`.
 - [ ] Ask the owner, then run it. Expected: Hush opens from Applications, and the backup's signature verifies.

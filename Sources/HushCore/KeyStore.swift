@@ -82,8 +82,12 @@ public final class KeyStore {
             let temporary = file.appendingPathExtension("new")
             try? FileManager.default.removeItem(at: temporary)
             guard FileManager.default.createFile(atPath: temporary.path, contents: sealed,
-                                                 attributes: [.posixPermissions: 0o600]),
-                  rename(temporary.path, file.path) == 0 else { return errSecIO }
+                                                 attributes: [.posixPermissions: 0o600]) else { return errSecIO }
+            // On disk before it replaces the old file, or a power cut could leave neither.
+            let written = try FileHandle(forWritingTo: temporary)
+            try written.synchronize()
+            try written.close()
+            guard rename(temporary.path, file.path) == 0 else { return errSecIO }
         } catch { return errSecIO }
         items = next
         return errSecSuccess

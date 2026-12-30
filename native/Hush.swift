@@ -88,9 +88,14 @@ private func stop(_ reason: String) -> Never {
 }
 
 private func answer(_ result: (OSStatus, Any?), _ out: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
-    if result.0 == errSecUnimplemented { log.error("unsupported key type") }
     out?.initialize(to: result.1 as CFTypeRef?)
-    return result.0
+    return checked(result.0)
+}
+/// Carrying on with keys that weren't saved could unlink the account at the next launch.
+private func checked(_ status: OSStatus) -> OSStatus {
+    if status == errSecIO { stop("Hush couldn't save its login keys. Check that this Mac has free space, then open Hush again.") }
+    if status == errSecUnimplemented { log.error("unsupported key type") }
+    return status
 }
 private func dictionary(_ d: CFDictionary) -> [String: Any] { d as? [String: Any] ?? [:] }
 
@@ -101,6 +106,6 @@ private func dictionary(_ d: CFDictionary) -> [String: Any] { d as? [String: Any
     answer(store.copy(dictionary(q)), out)
 }
 @_cdecl("hush_update") func hushUpdate(_ q: CFDictionary, _ changes: CFDictionary) -> OSStatus {
-    store.update(dictionary(q), dictionary(changes))
+    checked(store.update(dictionary(q), dictionary(changes)))
 }
-@_cdecl("hush_delete") func hushDelete(_ q: CFDictionary) -> OSStatus { store.delete(dictionary(q)) }
+@_cdecl("hush_delete") func hushDelete(_ q: CFDictionary) -> OSStatus { checked(store.delete(dictionary(q))) }

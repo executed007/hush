@@ -27,6 +27,9 @@ plutil -replace CFBundleIdentifier -string local.hush.native $plist
 for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string Hush $plist; done
 plutil -replace CFBundleIconFile -string Hush $plist
 plutil -replace NSFaceIDUsageDescription -string "Unlock your chats." $plist
+# WhatsApp's own updater would replace Hush with the plain app.
+for key in SUEnableAutomaticChecks SUAutomaticallyUpdate SUAllowsAutomaticUpdates; do plutil -replace $key -bool false $plist; done
+plutil -remove SUPublicEDKey $plist >/dev/null 2>&1 || true
 cp build/Hush.icns $app/Contents/Resources/
 
 sdk=$(xcrun --sdk macosx --show-sdk-path); support=$sdk/System/iOSSupport

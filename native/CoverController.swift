@@ -13,7 +13,8 @@ final class CoverController {
     }()
     private var state: [String: String] = ["lock": "working"]
     private var acknowledged = false
-    private var unlocking = false
+    /// Kept while asking: macOS may cancel the request otherwise.
+    private var asking: LAContext?
     private var problem: String?
     private var hidden: [UIWindow] = []
     private(set) var covering = true
@@ -104,11 +105,12 @@ final class CoverController {
     }
 
     private func unlock() {
-        guard !unlocking else { return }
-        unlocking = true
-        LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "show your chats") { ok, error in
+        guard asking == nil else { return }
+        let context = LAContext()
+        asking = context
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "show your chats") { ok, error in
             DispatchQueue.main.async { [self] in
-                unlocking = false
+                asking = nil
                 if ok { lock.unlocked() } else { problem = error?.localizedDescription }
                 refresh()
             }

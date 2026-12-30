@@ -126,23 +126,24 @@ final class LabelController {
         #if COUNTING
         log.notice("send step: \(messages.count) messages, label waiting: \(self.guarding.withLock { self.next.label != nil })")
         #endif
-        guard let first = messages.first else { return true }
-        let chat = chatID(first)
-        let id = messageID(first)
-        let (waiting, label) = guarding.withLock { () -> (ForwardLabel?, ForwardLabel?) in
-            if let id, let label = given[id] { return (nil, label) }
-            let waiting = next.label
-            let label = next.take(for: chat, written: get(first, "messageDate") as? Date)
-            if let id { given[id] = label }
-            return (waiting, label)
+        // Each message on its own: ones sent together can belong to different chats.
+        let items = messages.map { (message: $0, id: messageID($0), chat: chatID($0), written: get($0, "messageDate") as? Date) }
+        var unclear = false
+        let labelled = guarding.withLock {
+            items.compactMap { item -> (AnyObject, ForwardLabel)? in
+                if let id = item.id, let label = given[id] { return (item.message, label) }
+                // Without its chat, there's no telling whether the label was meant for this message.
+                if next.label != nil, item.chat == nil { unclear = true }
+                guard let label = next.take(for: item.chat, written: item.written) else { return nil }
+                if let id = item.id { given[id] = label }
+                return (item.message, label)
+            }
         }
         DispatchQueue.main.async { self.refresh() }
-        // Without its chat, there's no telling whether the label was meant for this message.
-        if waiting != nil, chat == nil { refuse(); return false }
-        guard let label else { return true }
-        guard messages.allSatisfy({ apply(label, to: $0) }) else { refuse(); return false }
-        let shown = messages.compactMap { $0 as? NSObject }.allSatisfy(showsLabel)
-        log.notice("label applied: \(label.rawValue) to \(messages.count), WhatsApp will show it: \(shown)")
+        guard !unclear, labelled.allSatisfy({ apply($1, to: $0) }) else { refuse(); return false }
+        for (message, label) in labelled {
+            log.notice("label applied: \(label.rawValue), WhatsApp will show it: \((message as? NSObject).map(self.showsLabel) ?? false)")
+        }
         return true
     }
 
@@ -215,7 +216,7 @@ final class LabelController {
 
     private func choose(_ label: ForwardLabel) {
         guard !CoverController.shared.covering else { return }
-        guard let id = openChat().flatMap(chatID) else { return alert("Open a chat first", "The label applies to the next message in the open chat.") }
+        guard let id = openChat().flatMap(chatID) else { return askForOneChat("The label applies to the next message in the open chat.") }
         guarding.withLock { next.choose(label, chat: id) }
         log.notice("label chosen: \(label.rawValue)")
         refresh()
@@ -223,17 +224,27 @@ final class LabelController {
 
     // MARK: Finding the chat
 
-    func openChat() -> UIViewController? { visible("WAChatViewController") }
+    /// Nil if windows show different chats, because Hush can't tell which one is meant.
+    func openChat() -> UIViewController? {
+        let screens = visible("WAChatViewController")
+        return Set(screens.map(chatID)).count == 1 ? screens.first : nil
+    }
 
-    /// The first screen of this kind that is in a window.
-    func visible(_ className: String) -> UIViewController? {
-        guard let type = NSClassFromString(className) else { return nil }
+    func askForOneChat(_ why: String) {
+        visible("WAChatViewController").isEmpty
+            ? alert("Open a chat first", why)
+            : alert("Several chats are open", "Close the other chat windows, so Hush knows which chat you mean.")
+    }
+
+    /// The screens of this kind on show, at most one per window.
+    func visible(_ className: String) -> [UIViewController] {
+        guard let type = NSClassFromString(className) else { return [] }
         func find(_ c: UIViewController) -> UIViewController? {
             if c.isKind(of: type), c.viewIfLoaded?.window != nil { return c }
             return c.children.lazy.compactMap(find).first ?? c.presentedViewController.flatMap(find)
         }
-        return UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows).compactMap { $0.rootViewController.flatMap(find) }.first
+        return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).compactMap { $0.rootViewController.flatMap(find) }
     }
 
     /// Works for a message or a chat screen: both know their chat.

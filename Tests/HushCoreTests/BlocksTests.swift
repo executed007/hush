@@ -37,7 +37,7 @@ final class BlocksTests: XCTestCase {
 
     func testPlayedLetsOnlyAllowedMessagesThrough() {
         var on = true
-        XCTAssertTrue(blockPlayed(hook("played:", "v24@0:8@16"), allow: { $0 as? String == "once" }) { on })
+        XCTAssertTrue(blockViews(hook("played:", "v24@0:8@16"), allow: { $0 as? String == "once" }) { on })
         let fake = Fake()
         fake.played(["voice"])
         fake.played(["voice", "once"])

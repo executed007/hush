@@ -23,8 +23,8 @@ func blockTicks(_ hook: Hook, while on: @escaping () -> Bool) -> ((_ connection:
     return done ? send : nil
 }
 
-/// Holds back "played" marks, except for messages that `allow` accepts.
-func blockPlayed(_ hook: Hook, allow: @escaping (AnyObject) -> Bool, while on: @escaping () -> Bool) -> Bool {
+/// Holds back "played" or "viewed" marks, except for items that `allow` accepts.
+func blockViews(_ hook: Hook, allow: @escaping (AnyObject) -> Bool, while on: @escaping () -> Bool) -> Bool {
     typealias Run = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
     return replace(hook, shape: "v24@0:8@16") { original, selector in
         let run = unsafeBitCast(original, to: Run.self)

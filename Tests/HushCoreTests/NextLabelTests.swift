@@ -23,8 +23,13 @@ final class NextLabelTests: XCTestCase {
         XCTAssertEqual(n.take(for: "b"), ForwardLabel.none)
         XCTAssertNil(n.take(for: "b"))
     }
-    func testSwitchingChatsCancels() {
-        for label in ForwardLabel.allCases {
+    func testNoLabelSurvivesOpeningTheChatItIsForwardedTo() {
+        var n = armed(.none)
+        n.opened("b")
+        XCTAssertEqual(n.take(for: "b"), ForwardLabel.none)
+    }
+    func testSwitchingChatsCancelsAVisibleLabel() {
+        for label in [ForwardLabel.forwarded, .many] {
             var n = armed(label)
             n.opened("a"); XCTAssertEqual(n.label, label)
             n.opened("b"); XCTAssertNil(n.label)

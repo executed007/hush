@@ -4,6 +4,8 @@ enum Hooks {
                             selector: "sendReadReceiptsForMessagesIfNeeded:peripheralDeviceOrigin:", shape: "v32@0:8@16@24")
     static let played = Hook(feature: "ticks", className: "XMPPConnectionMain",
                              selector: "sendPlayedReceiptsForMessages:", shape: "v24@0:8@16")
+    static let statuses = Hook(feature: "ticks", className: "WAStatusXMPPService",
+                               selector: "sendReadReceiptsForStatuses:", shape: "v24@0:8@16")
     static let typing = Hook(feature: "typing", className: "XMPPPresenceControllerMain",
                              selector: "reportChatState:forJID:needsChatStateUpdate:isMetaAIMentioned:mentionedAgentJID:",
                              shape: "v48@0:8Q16@24B32B36@40")
@@ -32,7 +34,7 @@ enum Hooks {
                              selector: "invalidateAndReloadMessagesMatching:", shape: "v24@0:8@?16")
 
     /// Everything the features depend on.
-    static let all = [ticks, played, typing, deletion, recent, redraw] + marker
+    static let all = [ticks, played, statuses, typing, deletion, recent, redraw] + marker
 }
 
 #if COUNTING

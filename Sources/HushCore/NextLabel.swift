@@ -24,7 +24,8 @@ struct NextLabel {
         return label == ForwardLabel.none || chat == self.chat ? label : nil
     }
 
-    mutating func opened(_ chat: String?) { if chat != self.chat { cancel() } }
+    /// Opening another chat drops a visible label. "No label" stays, because forwarding opens the chat it goes to.
+    mutating func opened(_ chat: String?) { if chat != self.chat, label != ForwardLabel.none { cancel() } }
 
     mutating func cancel() { label = nil; chat = nil }
 }

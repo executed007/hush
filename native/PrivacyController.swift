@@ -17,8 +17,9 @@ final class PrivacyController {
         let ticks = { [switches] in switches.isOn(.ticks) }
         sendTicks = blockTicks(Hooks.ticks, while: ticks)
         // View-once messages still report being opened, as their sender expects.
-        let played = blockPlayed(Hooks.played, allow: { Self.answer($0, "isViewOnce") }, while: ticks)
-        if sendTicks != nil, played { blocked.insert("ticks") }
+        let played = blockViews(Hooks.played, allow: { Self.answer($0, "isViewOnce") }, while: ticks)
+        let statuses = blockViews(Hooks.statuses, allow: { _ in false }, while: ticks)
+        if sendTicks != nil, played, statuses { blocked.insert("ticks") }
         if blockTyping(Hooks.typing, while: { [switches] in switches.isOn(.typing) }) { blocked.insert("typing") }
         // Only keep a deleted message if it can also be labelled.
         if Hooks.marker.allSatisfy(\.matches), blockDeletion(Hooks.deletion, keep: keep) {
@@ -33,9 +34,24 @@ final class PrivacyController {
     func markAsRead() {
         guard !CoverController.shared.covering else { return }
         let ui = LabelController.shared
-        guard let chat = ui.visible("WAChatViewController").flatMap({ ui.get($0, "chatSession") }) else {
-            return ui.alert("Open a chat first", "Read ticks are sent for the open chat.")
+        guard let chat = ui.openChat().flatMap({ ui.get($0, "chatSession") }) else {
+            return ui.askForOneChat("Read ticks are sent for the open chat.")
         }
+        guard let name = ui.get(chat, "displayName") as? String, !name.isEmpty else {
+            return ui.alert("Not marked as read", "Hush couldn't tell which chat this is.")
+        }
+        // Ticks can't be taken back, so say who gets them.
+        let box = UIAlertController(title: "Send blue ticks to \(name)?",
+                                    message: "Covers the latest 200 messages from others in this chat.", preferredStyle: .alert)
+        box.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        box.addAction(UIAlertAction(title: "Send", style: .default) { [self] _ in
+            if !CoverController.shared.covering { sendTicks(for: chat) }
+        })
+        ui.present(box)
+    }
+
+    private func sendTicks(for chat: NSObject) {
+        let ui = LabelController.shared
         guard let sendTicks, Hooks.recent.matches, let context = ui.get(chat, "userContext"), let storage = ui.get(context, "chatStorage"),
               let manager = ui.get(context, "chatManager"), let connection = ui.get(manager, "xmppConnection") else {
             log.error("mark as read: could not reach the chat")
@@ -50,7 +66,6 @@ final class PrivacyController {
         // WhatsApp skips the ones it has already sent ticks for.
         sendTicks(connection, recent.reversed() as NSArray)
         log.notice("mark as read: handed over")
-        ui.alert("Marked as read", "WhatsApp is sending blue ticks for this chat.")
     }
 
     // MARK: Deleted messages
@@ -83,9 +98,11 @@ final class PrivacyController {
 
     private func redraw() {
         let selector = NSSelectorFromString(Hooks.redraw.selector)
-        guard Hooks.redraw.matches, let screen = LabelController.shared.visible(Hooks.redraw.className) else { return }
+        guard Hooks.redraw.matches else { return }
         let all: @convention(block) (AnyObject?) -> Bool = { _ in true }
-        _ = screen.perform(selector, with: unsafeBitCast(all, to: AnyObject.self))
+        for screen in LabelController.shared.visible(Hooks.redraw.className) {
+            _ = screen.perform(selector, with: unsafeBitCast(all, to: AnyObject.self))
+        }
     }
 
     /// Shows WhatsApp's own "Edited" marker on these messages, reading "Deleted" instead.

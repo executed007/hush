@@ -23,7 +23,7 @@ final class VoiceNoteSender: NSObject, UIDocumentPickerDelegate {
         guard !CoverController.shared.covering else { return }
         let labels = LabelController.shared
         guard let screen = labels.openChat(), let chat = labels.get(screen, "chatSession") else {
-            return labels.alert("Open a chat first", "The voice note goes to the open chat.")
+            return labels.askForOneChat("The voice note goes to the open chat.")
         }
         self.chat = chat
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.audio])
@@ -53,6 +53,8 @@ final class VoiceNoteSender: NSObject, UIDocumentPickerDelegate {
     private func confirm(_ note: VoiceNote, name: String, chat: NSObject) {
         let labels = LabelController.shared
         let discard = { _ = try? FileManager.default.removeItem(at: note.file) }
+        // Hush may have locked while converting, and the question names the chat.
+        guard !CoverController.shared.covering else { return discard() }
         guard let to = labels.get(chat, "displayName") as? String, !to.isEmpty else {
             discard()
             return labels.alert("Voice note not sent", "Hush couldn't tell which chat this is.")

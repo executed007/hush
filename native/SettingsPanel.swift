@@ -7,7 +7,7 @@ struct SettingsPanel: View {
     @State private var on = PrivacyController.shared.switches.on
 
     private static let rows: [(Feature, String, String)] = [
-        (.ticks, "Hide blue ticks", "To send them for one chat, choose Privacy > Mark as Read. If you switch this off, a chat you open also sends its held-back ticks."),
+        (.ticks, "Hide blue ticks", "Also hides that you played a voice note or viewed a status. View-once messages still show as opened. Your phone may keep showing these chats as unread. To send ticks for one chat, choose Privacy > Mark as Read. If you switch this off, a chat you open also sends its held-back ticks."),
         (.typing, "Hide typing and recording", "Others don't see when you type or record."),
         (.deleted, "Keep deleted messages", "Messages others delete stay, marked “Deleted”. Ones deleted before they reach Hush can't be kept."),
         (.lock, "Lock with Touch ID", "Locks at launch, after 5 minutes away and after sleep. Your Mac password also works."),
