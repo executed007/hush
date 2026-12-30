@@ -15,12 +15,13 @@ final class LabelController {
         Hook(feature: "label", className: "WAMutableMediaItem", selector: "decodeMetadataIgnoringCache", shape: "@16@0:8"),
         Hook(feature: "label", className: "WAMediaItemMetadata", selector: "setForwardingScore:", shape: "v20@0:8I16"),
         Hook(feature: "label", className: "WAMediaItemMetadata", selector: "forwardingScore", shape: "I16@0:8"),
-        Hook(feature: "label", className: "WAMessage", selector: "setFlag:", shape: "v20@0:8I16"),
-        Hook(feature: "label", className: "WAMessage", selector: "unsetFlag:", shape: "v20@0:8I16"),
+        Hook(feature: "label", className: "WAMessage", selector: "setMessageOrigin:", shape: "v20@0:8i16"),
+        Hook(feature: "label", className: "WAMessage", selector: "messageOrigin", shape: "i16@0:8"),
+        Hook(feature: "label", className: "WAMessage", selector: "needsForwardedMessageUI", shape: "B16@0:8"),
         Hook(feature: "label", className: "WAChatViewController", selector: "chatSession", shape: "@16@0:8"),
     ]
-    /// The two markers WhatsApp sets on every message it forwards. Without them it ignores the score.
-    private static let forwardedMarkers: UInt32 = 0x180
+    /// Where WhatsApp says a message came from. It ignores the score unless this says forwarded.
+    private enum Origin { static let typed: UInt32 = 1, forwarded: UInt32 = 6 }
     private var available = false
     private let guarding = NSLock()
     private var next = NextLabel()
@@ -84,11 +85,12 @@ final class LabelController {
         if waiting != nil, chat == nil { refuse(); return false }
         guard let label else { return true }
         guard messages.allSatisfy({ apply(label, to: $0) }) else { refuse(); return false }
-        log.notice("label applied: \(label.rawValue) to \(messages.count)")
+        let shown = messages.compactMap { $0 as? NSObject }.allSatisfy(showsLabel)
+        log.notice("label applied: \(label.rawValue) to \(messages.count), WhatsApp will show it: \(shown)")
         return true
     }
 
-    /// Sets the score and markers, then reads both back.
+    /// Sets the score and origin, then reads both back.
     private func apply(_ label: ForwardLabel, to message: AnyObject) -> Bool {
         guard let message = message as? NSObject, let item = get(message, "createMediaItemIfNeeded") else { return false }
         func set(_ object: AnyObject?, _ name: String, _ number: UInt32) {
@@ -97,17 +99,27 @@ final class LabelController {
             typealias Set = @convention(c) (AnyObject, Selector, UInt32) -> Void
             unsafeBitCast(object.method(for: selector), to: Set.self)(object, selector, number)
         }
-        set(message, label == .none ? "unsetFlag:" : "setFlag:", Self.forwardedMarkers)
-        let wanted = label == .none ? 0 : Self.forwardedMarkers
-        guard let flags = message.value(forKey: "flags") as? NSNumber,
-              flags.uint32Value & Self.forwardedMarkers == wanted else { return false }
+        func number(_ object: NSObject, _ name: String) -> UInt32? {
+            let selector = NSSelectorFromString(name)
+            guard object.responds(to: selector) else { return nil }
+            typealias Get = @convention(c) (AnyObject, Selector) -> UInt32
+            return unsafeBitCast(object.method(for: selector), to: Get.self)(object, selector)
+        }
+        let origin = label == .none ? Origin.typed : Origin.forwarded
+        set(message, "setMessageOrigin:", origin)
+        guard number(message, "messageOrigin") == origin else { return false }
         let change: @convention(block) (AnyObject?) -> Void = { set($0, "setForwardingScore:", label.rawValue) }
         _ = item.perform(NSSelectorFromString("updateOrCreateMetadataUsingBlock:"), with: unsafeBitCast(change, to: AnyObject.self))
         guard let saved = get(item, "decodeMetadataIgnoringCache") else { return false }
-        let selector = NSSelectorFromString("forwardingScore")
-        guard saved.responds(to: selector) else { return false }
-        typealias Get = @convention(c) (AnyObject, Selector) -> UInt32
-        return unsafeBitCast(saved.method(for: selector), to: Get.self)(saved, selector) == label.rawValue
+        guard number(saved, "forwardingScore") == label.rawValue else { return false }
+        // Channel posts can show the label for another reason, so ask WhatsApp's own rule.
+        return label != .none || !showsLabel(message)
+    }
+
+    private func showsLabel(_ message: NSObject) -> Bool {
+        let selector = NSSelectorFromString("needsForwardedMessageUI")
+        typealias Get = @convention(c) (AnyObject, Selector) -> Bool
+        return unsafeBitCast(message.method(for: selector), to: Get.self)(message, selector)
     }
 
     private func refuse() {
