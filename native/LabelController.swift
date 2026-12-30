@@ -1,3 +1,4 @@
+import CoreData
 import UIKit
 
 /// Lets the owner choose the "Forwarded" label of the next message they send.
@@ -8,6 +9,8 @@ final class LabelController {
     private let sendOne = Hook(feature: "label", className: "WAMessagingService", selector: "sendMessage:", shape: "v24@0:8@16")
     private let sendMany = Hook(feature: "label", className: "WAMessagingService", selector: "sendMessages:uploadStatus:",
                                 shape: "v32@0:8@16Q24")
+    /// Runs before new messages are saved and drawn. Labelling later leaves the bubble the wrong size.
+    private let save = Hook(feature: "label", className: "WAChatSessionTransaction", selector: "willCommit", shape: "v16@0:8")
     private let menu = Hook(feature: "label", className: "WhatsAppAppDelegate", selector: "buildMenuWithBuilder:", shape: "v24@0:8@16")
     private let needed = [
         Hook(feature: "label", className: "WAMessage", selector: "createMediaItemIfNeeded", shape: "@16@0:8"),
@@ -25,6 +28,8 @@ final class LabelController {
     private var available = false
     private let guarding = NSLock()
     private var next = NextLabel()
+    /// Labels already given out, by message ID, so the send step can check them.
+    private var given: [String: ForwardLabel] = [:]
     // Made on first use: views can't be created before the app starts.
     private lazy var strip: LabelStrip = {
         let strip = LabelStrip()
@@ -34,9 +39,9 @@ final class LabelController {
 
     /// Runs before the app builds its menus.
     func start() {
-        available = (needed + [sendOne, sendMany, menu]).allSatisfy(\.matches)
+        available = (needed + [sendOne, sendMany, save, menu]).allSatisfy(\.matches)
         log.notice("label functions found: \(self.available)")
-        if available { hookSend() }
+        if available { hookSave(); hookSend() }
         if menu.matches { hookMenu() }
     }
 
@@ -48,6 +53,51 @@ final class LabelController {
             return next.label
         }
         strip.show(label, on: screen)
+    }
+
+    // MARK: Creating
+
+    private func hookSave() {
+        typealias Save = @convention(c) (AnyObject, Selector) -> Void
+        let selector = NSSelectorFromString(save.selector)
+        let method = class_getInstanceMethod(NSClassFromString(save.className), selector)!
+        let original = unsafeBitCast(method_getImplementation(method), to: Save.self)
+        let block: @convention(block) (AnyObject) -> Void = { [self] transaction in
+            if guarding.withLock({ next.label != nil }) { labelNewMessage(in: transaction) }
+            original(transaction, selector)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+
+    /// Text, photo, video, audio, contact, location, link, document, GIF and sticker. Others are notices.
+    private static let kinds: Set<Int> = [0, 1, 2, 3, 4, 5, 7, 8, 11, 15]
+
+    /// If this can't label the message, the label stays waiting and the send step deals with it.
+    private func labelNewMessage(in transaction: AnyObject) {
+        guard let type = NSClassFromString("WAMessage"), let chat = get(transaction, "chatSession"),
+              // The chat may be a wrapper around the stored one.
+              let context = get(get(chat, "managedChatSession") ?? chat, "managedObjectContext") as? NSManagedObjectContext else {
+            return log.error("label: could not reach the new message before drawing")
+        }
+        func value(_ message: NSManagedObject, _ name: String) -> Any? {
+            message.entity.attributesByName[name] == nil ? nil : message.value(forKey: name)
+        }
+        let new = context.insertedObjects.filter {
+            $0.isKind(of: type) && value($0, "isFromMe") as? Bool == true
+                && (value($0, "messageType") as? Int).map(Self.kinds.contains) == true
+        }
+        let first = new.min { (value($0, "messageDate") as? Date ?? .distantFuture) < (value($1, "messageDate") as? Date ?? .distantFuture) }
+        guard let first, let id = messageID(first), let chat = chatID(first) else { return }
+        var after = guarding.withLock { next }
+        guard let label = after.take(for: chat, written: value(first, "messageDate") as? Date), apply(label, to: first) else { return }
+        guarding.withLock { next = after; given[id] = label }
+        log.notice("label set before drawing: \(label.rawValue)")
+        DispatchQueue.main.async { self.refresh() }
+    }
+
+    private func messageID(_ message: AnyObject) -> String? {
+        guard let message = message as? NSManagedObject, message.entity.attributesByName["stanzaID"] != nil else { return nil }
+        return message.value(forKey: "stanzaID") as? String
     }
 
     // MARK: Sending
@@ -77,8 +127,13 @@ final class LabelController {
         #endif
         guard let first = messages.first else { return true }
         let chat = chatID(first)
-        let (waiting, label) = guarding.withLock {
-            (next.label, next.take(for: chat, written: get(first, "messageDate") as? Date))
+        let id = messageID(first)
+        let (waiting, label) = guarding.withLock { () -> (ForwardLabel?, ForwardLabel?) in
+            if let id, let label = given[id] { return (nil, label) }
+            let waiting = next.label
+            let label = next.take(for: chat, written: get(first, "messageDate") as? Date)
+            if let id { given[id] = label }
+            return (waiting, label)
         }
         DispatchQueue.main.async { self.refresh() }
         // Without its chat, there's no telling whether the label was meant for this message.
