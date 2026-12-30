@@ -60,12 +60,12 @@
 
 ### Task 4: Features and settings
 
-- [ ] Block receipts except during "Mark as read"; block typing and recording; keep others' deletions and label them. Settings apply at once.
-- [ ] Test each rule in `HushCore` first, then connect it.
+- [x] Block receipts except during "Mark as read"; block typing and recording; keep others' deletions and label them. Settings apply at once.
+- [x] Test each rule in `HushCore` first, then connect it.
 
 ### Task 5: Helper test
 
-- [ ] Run the table in the web plan's Task 5, plus: ticks stay grey after restarting Hush.
+- [ ] Run the table in the web plan's Task 5, plus: ticks stay grey after restarting Hush; the "Deleted" label shows on text and photos, and redraws in an open chat; "played" stays hidden; status views.
 - [ ] Independent review of the whole branch; fix what matters with a failing test first.
 
 ### Task 6: Swap

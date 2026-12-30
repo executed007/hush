@@ -28,6 +28,7 @@ struct SettingsPanel: View {
                                 .font(.callout).foregroundColor(.red)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .toggleStyle(.switch)
             }
