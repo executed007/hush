@@ -19,8 +19,8 @@ Status: approved 2026-12-30. Brings the owner's separate Forwarder app (`~/Docum
 2. Bundle the existing engine: works today, but adds about 148 MB, a second linked device and the version breakage of December 2026.
 3. Rebuild Forwarder's window inside Hush: duplicates the chat list and message box for no gain.
 
-## Attachment points (found in 26.49.75, behaviour unconfirmed)
-- Label: `WAMediaItemMetadata setForwardingScore:`, set before `WAMessageSender sendMessage:transaction:`. Scores as in Forwarder: 1 and 127.
+## Attachment points (26.49.75)
+- Label: `WAMediaItemMetadata setForwardingScore:` (1 or 127) plus `WAMessage setMessageOrigin:` 6. WhatsApp ignores the score without origin 6. Set in `WAChatSessionTransaction willCommit`, before the message is drawn, and checked again in `WAMessagingService sendMessage:`. Typed text never reaches `WAMessageSender sendMessage:transaction:`.
 - Voice note: `WAMessageSender sendMessageWithAudioFilePath:outgoingWaveform:…`. Conversion to the voice note format is macOS's own (my call); carry over Forwarder's checks and waveform code from `Media.swift`.
 
 ## Order and proof
@@ -30,3 +30,7 @@ All live checks use the owner's own "Message yourself" chat, and the owner press
 3. Audio file as a voice note. Proof: the phone shows a playable voice note with a waveform.
 
 The separate Forwarder app stays as it is until the owner decides.
+
+## Results
+Confirmed by the owner in their own chat on 2026-12-30: "Forwarded" on text and photos, and an audio file arriving as a voice note that plays on the phone.
+Not yet tried: "No label" on a real forward. Known limit: several photos sent together label only the first.
