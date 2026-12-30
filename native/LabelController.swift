@@ -15,8 +15,12 @@ final class LabelController {
         Hook(feature: "label", className: "WAMutableMediaItem", selector: "decodeMetadataIgnoringCache", shape: "@16@0:8"),
         Hook(feature: "label", className: "WAMediaItemMetadata", selector: "setForwardingScore:", shape: "v20@0:8I16"),
         Hook(feature: "label", className: "WAMediaItemMetadata", selector: "forwardingScore", shape: "I16@0:8"),
+        Hook(feature: "label", className: "WAMessage", selector: "setFlag:", shape: "v20@0:8I16"),
+        Hook(feature: "label", className: "WAMessage", selector: "unsetFlag:", shape: "v20@0:8I16"),
         Hook(feature: "label", className: "WAChatViewController", selector: "chatSession", shape: "@16@0:8"),
     ]
+    /// The two markers WhatsApp sets on every message it forwards. Without them it ignores the score.
+    private static let forwardedMarkers: UInt32 = 0x180
     private var available = false
     private let guarding = NSLock()
     private var next = NextLabel()
@@ -84,16 +88,20 @@ final class LabelController {
         return true
     }
 
-    /// Sets the score, then reads it back from the saved form, which is what gets sent.
+    /// Sets the score and markers, then reads both back.
     private func apply(_ label: ForwardLabel, to message: AnyObject) -> Bool {
-        guard let item = get(message, "createMediaItemIfNeeded") else { return false }
-        let change: @convention(block) (AnyObject?) -> Void = { metadata in
-            guard let metadata = metadata as? NSObject else { return }
-            let selector = NSSelectorFromString("setForwardingScore:")
-            guard metadata.responds(to: selector) else { return }
+        guard let message = message as? NSObject, let item = get(message, "createMediaItemIfNeeded") else { return false }
+        func set(_ object: AnyObject?, _ name: String, _ number: UInt32) {
+            let selector = NSSelectorFromString(name)
+            guard let object = object as? NSObject, object.responds(to: selector) else { return }
             typealias Set = @convention(c) (AnyObject, Selector, UInt32) -> Void
-            unsafeBitCast(metadata.method(for: selector), to: Set.self)(metadata, selector, label.rawValue)
+            unsafeBitCast(object.method(for: selector), to: Set.self)(object, selector, number)
         }
+        set(message, label == .none ? "unsetFlag:" : "setFlag:", Self.forwardedMarkers)
+        let wanted = label == .none ? 0 : Self.forwardedMarkers
+        guard let flags = message.value(forKey: "flags") as? NSNumber,
+              flags.uint32Value & Self.forwardedMarkers == wanted else { return false }
+        let change: @convention(block) (AnyObject?) -> Void = { set($0, "setForwardingScore:", label.rawValue) }
         _ = item.perform(NSSelectorFromString("updateOrCreateMetadataUsingBlock:"), with: unsafeBitCast(change, to: AnyObject.self))
         guard let saved = get(item, "decodeMetadataIgnoringCache") else { return false }
         let selector = NSSelectorFromString("forwardingScore")
