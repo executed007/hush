@@ -72,6 +72,8 @@
 
 ### Task 6: Swap
 
+Dropped 2026-12-30: the owner opens Hush as a separate app instead.
+
 **Files:** Create `native/swap.sh` (`install`, `undo`).
 
 - [ ] Test on stand-in folders: install, undo, interrupted install, and refusing to overwrite an existing backup.
