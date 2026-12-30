@@ -16,6 +16,7 @@ private let store = openStore()
     useOwnSharedFolders()
     log.notice("started with \(store.count) saved keys")
     CoverController.shared.start()
+    LabelController.shared.start()
 }
 
 /// The app asks for WhatsApp's shared folders. Give it folders of its own instead.

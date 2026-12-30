@@ -16,6 +16,7 @@ final class CoverController {
     private var unlocking = false
     private var problem: String?
     private var hidden: [UIWindow] = []
+    private(set) var covering = true
     private var windows: [ObjectIdentifier: (scene: UIWindowScene, window: UIWindow, screen: CoverScreen)] = [:]
 
     func start() {
@@ -28,9 +29,10 @@ final class CoverController {
             for hook in hooks { log.notice("\(hook.feature, privacy: .public) function found: \(hook.matches)") }
             #if COUNTING
             startCounting()
+            probeVoiceNotes()
             #endif
             watchSleep(on)
-            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [self] _ in refresh() }
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [self] _ in refresh(); LabelController.shared.refresh() }
             refresh()
         }
         on(UIScene.willConnectNotification) { [self] in add($0.object); refresh() }
@@ -64,6 +66,7 @@ final class CoverController {
         let current = cover(locked: lock.isLocked(at: Date()), offline: false,
                             enabled: ["ticks", "typing", "deleted", "lock"], status: state, acknowledged: acknowledged)
         if current != .lock { problem = nil }
+        covering = current != .none
         for (scene, window, screen) in windows.values {
             if current == .none {
                 guard !window.isHidden else { continue }
