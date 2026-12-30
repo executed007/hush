@@ -200,11 +200,15 @@ final class LabelController {
             let labels = ForwardLabel.allCases.map { label in
                 UIAction(title: titles[label]!, attributes: off) { [self] _ in choose(label) }
             }
+            let read = UIAction(title: "Mark as Read") { _ in PrivacyController.shared.markAsRead() }
+            let settings = UIMenu(options: .displayInline, children: [
+                UIAction(title: "Hush Settings…") { _ in CoverController.shared.showSettings() },
+            ])
             let group = UIMenu(title: "Label for Next Message", children: labels)
             let voice = UIAction(title: "Send Audio as Voice Note…", attributes: VoiceNoteSender.shared.available ? [] : .disabled) { _ in
                 VoiceNoteSender.shared.choose()
             }
-            builder.insertSibling(UIMenu(title: "Privacy", identifier: .init("local.hush.menu"), children: [group, voice]), afterMenu: .view)
+            builder.insertSibling(UIMenu(title: "Privacy", identifier: .init("local.hush.menu"), children: [read, group, voice, settings]), afterMenu: .view)
         }
         method_setImplementation(method, imp_implementationWithBlock(block))
     }
@@ -219,8 +223,11 @@ final class LabelController {
 
     // MARK: Finding the chat
 
-    func openChat() -> UIViewController? {
-        guard let type = NSClassFromString("WAChatViewController") else { return nil }
+    func openChat() -> UIViewController? { visible("WAChatViewController") }
+
+    /// The first screen of this kind that is in a window.
+    func visible(_ className: String) -> UIViewController? {
+        guard let type = NSClassFromString(className) else { return nil }
         func find(_ c: UIViewController) -> UIViewController? {
             if c.isKind(of: type), c.viewIfLoaded?.window != nil { return c }
             return c.children.lazy.compactMap(find).first ?? c.presentedViewController.flatMap(find)

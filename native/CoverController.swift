@@ -1,5 +1,5 @@
 import LocalAuthentication
-import UIKit
+import SwiftUI
 
 /// Keeps an opaque screen over every WhatsApp window while chats must stay hidden.
 final class CoverController {
@@ -9,9 +9,9 @@ final class CoverController {
         #if DEBUG
         if ProcessInfo.processInfo.environment["HUSH_UNLOCKED"] != nil { return LockPolicy(enabled: false) }
         #endif
-        return LockPolicy(enabled: true)
+        return LockPolicy(enabled: PrivacyController.shared.switches.isOn(.lock))
     }()
-    private var state: [String: String] = [:]
+    private var state: [String: String] = ["lock": "working"]
     private var acknowledged = false
     private var unlocking = false
     private var problem: String?
@@ -25,8 +25,8 @@ final class CoverController {
             center.addObserver(forName: name, object: nil, queue: nil, using: run)
         }
         on(UIApplication.didFinishLaunchingNotification) { [self] _ in
-            state = status(of: hooks, blocked: blocked)
-            for hook in hooks { log.notice("\(hook.feature, privacy: .public) function found: \(hook.matches)") }
+            state.merge(status(of: Hooks.all, blocked: PrivacyController.shared.blocked)) { $1 }
+            for (feature, status) in state.sorted(by: <) { log.notice("\(feature, privacy: .public): \(status, privacy: .public)") }
             #if COUNTING
             startCounting()
             #endif
@@ -63,7 +63,7 @@ final class CoverController {
     private func refresh() {
         UIApplication.shared.connectedScenes.forEach(add)
         let current = cover(locked: lock.isLocked(at: Date()), offline: false,
-                            enabled: ["ticks", "typing", "deleted", "lock"], status: state, acknowledged: acknowledged)
+                            enabled: PrivacyController.shared.switches.on, status: state, acknowledged: acknowledged)
         if current != .lock { problem = nil }
         covering = current != .none
         for (scene, window, screen) in windows.values {
@@ -86,6 +86,21 @@ final class CoverController {
                 if scene.keyWindow !== window { window.makeKey() }
             }
         }
+    }
+
+    func settingsChanged() {
+        lock.enabled = PrivacyController.shared.switches.isOn(.lock)
+        refresh()
+    }
+
+    func showSettings() {
+        guard !covering else { return }
+        let ui = LabelController.shared
+        let screen = UIHostingController(rootView: AnyView(EmptyView()))
+        screen.rootView = AnyView(SettingsPanel(status: state) { [weak screen] in screen?.dismiss(animated: true) })
+        screen.modalPresentationStyle = .formSheet
+        screen.preferredContentSize = screen.sizeThatFits(in: CGSize(width: 460, height: 10_000))
+        ui.present(screen)
     }
 
     private func unlock() {

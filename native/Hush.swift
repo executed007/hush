@@ -4,7 +4,7 @@ import Security
 import os
 
 let log = Logger(subsystem: "local.hush.native", category: "hush")
-private let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Hush")
+let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Hush")
 private let store = openStore()
 
 @_cdecl("hush_start") func hushStart() {
@@ -15,6 +15,7 @@ private let store = openStore()
     guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { stop("Hush is already open.") }
     useOwnSharedFolders()
     log.notice("started with \(store.count) saved keys")
+    PrivacyController.shared.start()
     CoverController.shared.start()
     LabelController.shared.start()
 }
