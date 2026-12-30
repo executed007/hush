@@ -26,6 +26,9 @@ final class CoverController {
         on(UIApplication.didFinishLaunchingNotification) { [self] _ in
             state = status(of: hooks, blocked: blocked)
             for hook in hooks { log.notice("\(hook.feature, privacy: .public) function found: \(hook.matches)") }
+            #if COUNTING
+            startCounting()
+            #endif
             watchSleep(on)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [self] _ in refresh() }
             refresh()
