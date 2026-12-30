@@ -47,8 +47,9 @@ final class CoverView: NSView {
         case .checking: set("Getting ready", "Your chats appear once the privacy controls are working.", nil, {})
         case .warning(let names):
             // No Return key here: continuing may send blue ticks, so it takes a deliberate click.
+            let labels = ["ticks": "blocking blue ticks", "typing": "hiding typing"]
             set("Some privacy controls aren't working",
-                "Not working: \(names.joined(separator: ", ")). If you continue, people may see when you read or type.",
+                "Not working: \(names.map { labels[$0] ?? $0 }.joined(separator: ", ")). If you continue, people may see when you read or type.",
                 "Continue anyway", onContinue)
         case .offline: set("Can't reach WhatsApp", "Check your internet connection, then try again.", "Retry", onRetry, returnKey: true)
         }

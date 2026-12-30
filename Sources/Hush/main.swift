@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return LockPolicy(enabled: true)
     }()
     private var offline = false
+    private var status: [String: String] = [:]
+    private var acknowledged = false
     private var shown: Cover?
     private var unlocking = false
 
@@ -34,11 +36,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         coverView.onUnlock = { [weak self] in self?.unlock() }
         coverView.onRetry = { [weak self] in self?.web.load() }
+        coverView.onContinue = { [weak self] in self?.acknowledged = true; self?.refresh() }
+        web.onNewPage = { [weak self] in self?.status = [:]; self?.acknowledged = false; self?.refresh() }
+        web.onStatus = { [weak self] in self?.status = $0; self?.refresh() }
         web.onOfflineChange = { [weak self] in self?.offline = $0; self?.refresh() }
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.lock.slept(); self?.refresh() }
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refresh() }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.web.tick()
+            self?.refresh()
+        }
 
         NSApp.mainMenu = makeMenu()
         refresh()
@@ -58,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func refresh() {
         guard window != nil else { return }
-        let cover: Cover = lock.isLocked(at: Date()) ? .lock : offline ? .offline : .none
+        let cover = HushCore.cover(locked: lock.isLocked(at: Date()), offline: offline,
+                                   enabled: ["ticks", "typing", "deleted", "lock"], status: status,
+                                   acknowledged: acknowledged)
         guard cover != shown else { return }
         shown = cover
         web.webView.isHidden = cover != .none

@@ -6,6 +6,9 @@ import WebKit
 final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let webView: WKWebView
     var onOfflineChange: (Bool) -> Void = { _ in }
+    var onNewPage: () -> Void = {}
+    var onStatus: ([String: String]) -> Void = { _ in }
+    private var missedTicks = 0
     private var saves: [ObjectIdentifier: (temporary: URL, chosen: URL)] = [:]
 
     private let home: URL = {
@@ -16,7 +19,19 @@ final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
     }()
 
     override init() {
-        webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        let config = WKWebViewConfiguration()
+        // Same engine as Safari; without its version WhatsApp Web says the browser is out of date.
+        let safari = Bundle(path: "/Applications/Safari.app")?.infoDictionary?["CFBundleShortVersionString"] as? String
+        config.applicationNameForUserAgent = "Version/\(safari ?? "18.0") Safari/605.1.15"
+        let scripts = ["hush-core", "hush-adapter"].map { name -> String in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { fatalError("\(name).js is missing from the app") }
+            return text
+        }
+        let start = "window.hush = createHush(createAdapter(window), { ticks: true, typing: true, deleted: true });"
+        config.userContentController.addUserScript(
+            WKUserScript(source: (scripts + [start]).joined(separator: "\n"), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView = WKWebView(frame: .zero, configuration: config)
         super.init()
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -26,7 +41,25 @@ final class WebController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownl
 
     // MARK: Loading
 
-    func webView(_ w: WKWebView, didCommit n: WKNavigation!) { onOfflineChange(false) }
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+        missedTicks = 0
+        onNewPage()
+        onOfflineChange(false)
+    }
+
+    /// Asks the page how each privacy control is doing. Driven from here because hidden pages slow their own timers.
+    func tick() {
+        webView.evaluateJavaScript("window.hush.tick(1)") { [weak self] result, _ in
+            guard let self else { return }
+            if let status = result as? [String: String] {
+                self.missedTicks = 0
+                return self.onStatus(status)
+            }
+            self.missedTicks += 1
+            let state = self.missedTicks >= 20 ? "broken" : "pending"
+            self.onStatus(["ticks": state, "typing": state, "deleted": state])
+        }
+    }
 
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError error: Error) {
         // Cancelled loads and loads turned into downloads are not connection problems.
