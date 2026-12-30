@@ -66,7 +66,9 @@
 ### Task 5: Helper test
 
 - [ ] Run the table in the web plan's Task 5, plus: ticks stay grey after restarting Hush; the "Deleted" label shows on text and photos, and redraws in an open chat; "played" stays hidden; status views.
-- [ ] Independent review of the whole branch; fix what matters with a failing test first.
+  - 2026-12-30, one-to-one, confirmed by the owner and the log: ticks, typing and recording hidden; deleted text and photos kept; ticks still grey after a restart; "Mark as Read" works. It skipped a played voice note; fixed, not rechecked live.
+  - Not tested: groups, status views, two chat windows.
+- [x] Independent review of the whole branch; fix what matters with a failing test first.
 
 ### Task 6: Swap
 

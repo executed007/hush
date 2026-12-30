@@ -37,6 +37,15 @@ func blockViews(_ hook: Hook, allow: @escaping (AnyObject) -> Bool, while on: @e
     }
 }
 
+/// WhatsApp sends no read tick for a voice note once it's played, only a "played" mark, which Hush holds back.
+/// Puts those back to "read tick waiting" and returns how many there were.
+func readyForReadTick(_ messages: [NSObject]) -> Int {
+    let playedUnsent = 4, readUnsent = 6
+    let held = messages.filter { $0.value(forKey: "messageStatus") as? Int == playedUnsent }
+    held.forEach { $0.setValue(readUnsent, forKey: "messageStatus") }
+    return held.count
+}
+
 func blockTyping(_ hook: Hook, while on: @escaping () -> Bool) -> Bool {
     typealias Run = @convention(c) (AnyObject, Selector, UInt, AnyObject?, Bool, Bool, AnyObject?) -> Void
     return replace(hook, shape: "v48@0:8Q16@24B32B36@40") { original, selector in

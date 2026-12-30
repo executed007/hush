@@ -63,6 +63,10 @@ final class PrivacyController {
         let recent = unsafeBitCast(storage.method(for: selector), to: Fetch.self)(
             storage, selector, chat, NSPredicate(format: "isFromMe == NO"), 200, false)
         guard let recent, recent.count > 0 else { return ui.alert("Nothing to mark", "This chat has no messages from others.") }
+        if switches.isOn(.ticks) {
+            let stored = recent.compactMap { $0 as? NSManagedObject }.filter { $0.entity.attributesByName["messageStatus"] != nil }
+            log.notice("mark as read: \(readyForReadTick(stored)) played voice notes included")
+        }
         // WhatsApp skips the ones it has already sent ticks for.
         sendTicks(connection, recent.reversed() as NSArray)
         log.notice("mark as read: handed over")

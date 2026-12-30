@@ -68,6 +68,17 @@ final class BlocksTests: XCTestCase {
         XCTAssertEqual(fake.got, ["revoke mine false", "revoke theirs true"])
     }
 
+    func testPlayedVoiceNotesCanGetAReadTickAgain() {
+        final class Message: NSObject {
+            @objc dynamic var messageStatus: Int
+            init(_ status: Int) { messageStatus = status }
+        }
+        // 4: played, mark held back. 5: played, mark sent. 6: read tick waiting. 8: read tick sent.
+        let messages = [4, 5, 6, 8].map(Message.init)
+        XCTAssertEqual(readyForReadTick(messages), 1)
+        XCTAssertEqual(messages.map(\.messageStatus), [6, 5, 6, 8])
+    }
+
     func testChangedFunctionIsLeftAlone() {
         XCTAssertNil(blockTicks(hook("ticks:origin:", "v24@0:8@16")) { true })
         XCTAssertFalse(blockTyping(hook("played:", "v24@0:8@16")) { true })
