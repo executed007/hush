@@ -35,20 +35,20 @@
 
 **Produces:** `final class KeyStore { init(file: URL, key: SymmetricKey) throws; func add/copy/update/delete }`, same results as the system keychain calls. `add_library.py <arm64 binary> <load path>`.
 
-- [ ] Write failing tests: add then read; duplicate refused; missing item; update; delete; match-all; survives reopening; file contains no plain text; wrong key or damaged file throws and leaves the file unchanged; unsupported value refused.
-- [ ] Implement with AES-GCM and atomic writes readable only by the owner. Run `swift test`. Expected: PASS.
-- [ ] Build the copy into a temporary name, verify its signature, then replace the last good build.
-- [ ] Check: `native/build.sh` with a wrong expected version stops and keeps the old build.
-- [ ] Check signed out: login code appears; after a restart the saved keys still read back; none of the installed app's data is open.
+- [x] Write failing tests: add then read; duplicate refused; missing item; update; delete; match-all; survives reopening; file contains no plain text; wrong key or damaged file throws and leaves the file unchanged; unsupported value refused.
+- [x] Implement with AES-GCM and atomic writes readable only by the owner. Run `swift test`. Expected: PASS.
+- [x] Build the copy into a temporary name, verify its signature, then replace the last good build.
+- [x] Check: `native/build.sh` with a wrong expected version stops and keeps the old build.
+- [x] Check signed out: login code appears; after a restart the saved keys still read back; none of the installed app's data is open.
 
 ### Task 2: Lock, cover and launch check
 
-**Files:** Create `native/Cover.swift`, `native/Hooks.swift`. Modify `native/Hush.swift`. Reuse `LockPolicy`, `CoverPolicy`.
+**Files:** Create `native/CoverController.swift`, `native/Hooks.swift`. Modify `native/Hush.swift`. Reuse `LockPolicy`, `CoverPolicy`.
 
 **Produces:** `struct Hook { feature, className, selector, encoding }`; `func check(_ hook: Hook) -> Bool`.
 
-- [ ] Test: right name and shape is `working`; missing class, missing method or different shape is `broken`.
-- [ ] Put the cover in its own window above every app window. Check: the lock hides the login screen; misnaming one hook shows the warning.
+- [x] Test: right name and shape is `working`; missing class, missing method or different shape is `broken`.
+- [x] Put the cover in its own window above every app window. Check: the lock hides the login screen; misnaming one hook shows the warning.
 
 ### Task 3: Checkpoint
 

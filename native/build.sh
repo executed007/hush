@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds build/native/Hush.app from the installed WhatsApp, which is only read. For personal use: don't share the result.
-# Usage: native/build.sh [path to WhatsApp.app]
+# Usage: [HUSH_DEBUG=1] native/build.sh [path to WhatsApp.app]
 set -euo pipefail
 cd "${0:A:h}/.."
 src=${1:-/Applications/WhatsApp.app}
@@ -26,12 +26,13 @@ done
 plutil -replace CFBundleIdentifier -string local.hush.native $plist
 for key in CFBundleName CFBundleDisplayName; do plutil -replace $key -string Hush $plist; done
 plutil -replace CFBundleIconFile -string Hush $plist
+plutil -replace NSFaceIDUsageDescription -string "Unlock your chats." $plist
 cp build/Hush.icns $app/Contents/Resources/
 
 sdk=$(xcrun --sdk macosx --show-sdk-path); support=$sdk/System/iOSSupport
 target=arm64-apple-ios16.0-macabi
 clang -c -O2 -target $target -isysroot $sdk native/interpose.c -o $new/interpose.o
-swiftc -O -emit-library -module-name HushNative -target $target -sdk $sdk \
+swiftc -O ${HUSH_DEBUG:+-DDEBUG} -emit-library -module-name HushNative -target $target -sdk $sdk \
   -Fsystem $support/System/Library/Frameworks -I $support/usr/lib/swift -L $support/usr/lib/swift \
   Sources/HushCore/*.swift native/*.swift $new/interpose.o \
   -Xlinker -install_name -Xlinker @rpath/Hush.dylib -o $app/Contents/Frameworks/Hush.dylib

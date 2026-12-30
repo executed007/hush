@@ -3,7 +3,7 @@ import Foundation
 import Security
 import os
 
-private let log = Logger(subsystem: "local.hush.native", category: "hush")
+let log = Logger(subsystem: "local.hush.native", category: "hush")
 private let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Hush")
 private let store = openStore()
 
@@ -15,6 +15,7 @@ private let store = openStore()
     guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { stop("Hush is already open.") }
     useOwnSharedFolders()
     log.notice("started with \(store.count) saved keys")
+    CoverController.shared.start()
 }
 
 /// The app asks for WhatsApp's shared folders. Give it folders of its own instead.
