@@ -1,12 +1,12 @@
 # Hush Native: privacy controls inside a personal copy of WhatsApp for Mac
 
-Status: awaiting approval. Replaces the web approach in `2026-12-30-hush-design.md`, which stays on branch `hush` as a fallback. "My call" marks choices Claude made.
+Status: approved 2026-12-30: build separately first, then swap it in for the original. Replaces the web approach in `2026-12-30-hush-design.md`, which stays on branch `hush` as a fallback. "My call" marks choices Claude made.
 
 ## Why
 The owner wants Hush in the real WhatsApp Mac app, not WhatsApp Web, for personal use.
 
 ## What it is
-A build script takes the WhatsApp already installed on this Mac, makes a separate copy, adds Hush's code and re-signs it as "Hush", with its own icon, identity and storage. The installed WhatsApp is only ever read.
+A build script takes the WhatsApp already installed on this Mac, makes a separate copy, adds Hush's code and re-signs it as "Hush", with its own icon, identity and storage. The installed WhatsApp is only read until the final swap, which is a separate step the owner confirms.
 
 ## What it does
 | Feature | Behaviour |
@@ -23,6 +23,7 @@ A build script takes the WhatsApp already installed on this Mac, makes a separat
 - **Login keys are encrypted.** Hush stores them itself in an encrypted file; the master key lives in the Mac's login keychain. Never plain text, never in logs. If storage fails, Hush stops instead of continuing unsaved.
 - No access to the installed WhatsApp's data. No server, analytics or message contents in logs.
 - No macOS protection is changed. No jailbreak-style hiding, blocked crash reports or faked identity.
+- **The swap can be undone.** It runs only after the helper test passes. The original app is moved to a backup, not deleted, and its chat data is never touched. An undo command puts it back.
 - The copy is never shared or uploaded, and never committed to version history.
 
 ## Limits
@@ -55,6 +56,8 @@ A build script takes the WhatsApp already installed on this Mac, makes a separat
 3. **Checkpoint:** ask before linking. Then, with a helper, count calls to each attachment point. Stop and report if one is wrong.
 4. The three message features and settings.
 5. Helper test: grey ticks stay grey after a restart, "Mark as read" turns them blue, no typing shown, deleted text and photo kept, groups included.
+
+6. **Swap:** ask first, then back up the original app and put Hush in its place in Applications. Hush keeps its own identity and storage, so it stays linked. Turning off automatic App Store updates is asked separately. Proof: Hush opens from Applications, and undo restores an original whose signature still verifies.
 
 ## Evidence so far
 A signed-out copy opened with our code inside, had none of the installed app's data files open, and showed a login code once its key requests were redirected to temporary memory. Linking, staying logged in and all features are untested.
