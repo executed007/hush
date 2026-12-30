@@ -4,7 +4,10 @@ import UIKit
 final class LabelController {
     static let shared = LabelController()
 
-    private let send = Hook(feature: "label", className: "WAMessageSender", selector: "sendMessage:transaction:", shape: "v32@0:8@16@24")
+    /// The last steps before a message leaves. Every kind of message ends in one of them.
+    private let sendOne = Hook(feature: "label", className: "WAMessagingService", selector: "sendMessage:", shape: "v24@0:8@16")
+    private let sendMany = Hook(feature: "label", className: "WAMessagingService", selector: "sendMessages:uploadStatus:",
+                                shape: "v32@0:8@16Q24")
     private let menu = Hook(feature: "label", className: "WhatsAppAppDelegate", selector: "buildMenuWithBuilder:", shape: "v24@0:8@16")
     private let needed = [
         Hook(feature: "label", className: "WAMessage", selector: "createMediaItemIfNeeded", shape: "@16@0:8"),
@@ -26,7 +29,7 @@ final class LabelController {
 
     /// Runs before the app builds its menus.
     func start() {
-        available = (needed + [send, menu]).allSatisfy(\.matches)
+        available = (needed + [sendOne, sendMany, menu]).allSatisfy(\.matches)
         log.notice("label functions found: \(self.available)")
         if available { hookSend() }
         if menu.matches { hookMenu() }
@@ -45,21 +48,40 @@ final class LabelController {
     // MARK: Sending
 
     private func hookSend() {
-        typealias Send = @convention(c) (AnyObject, Selector, AnyObject, AnyObject?) -> Void
-        let selector = NSSelectorFromString(send.selector)
-        let method = class_getInstanceMethod(NSClassFromString(send.className), selector)!
-        let original = unsafeBitCast(method_getImplementation(method), to: Send.self)
-        let block: @convention(block) (AnyObject, AnyObject, AnyObject?) -> Void = { [self] sender, message, transaction in
-            let chat = chatID(message)
-            let (chosen, label) = guarding.withLock { (next.label, next.take(for: chat)) }
-            DispatchQueue.main.async { self.refresh() }
-            if let label, !apply(label, to: message) { return refuse() }
-            // Can't tell which chat this is, so can't tell whether the label was meant for it.
-            if chosen != nil, label == nil, chat == nil { return refuse() }
-            if let label { log.notice("label applied: \(label.rawValue)") }
-            original(sender, selector, message, transaction)
+        typealias One = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+        typealias Many = @convention(c) (AnyObject, Selector, AnyObject, UInt) -> Void
+        let (oneName, many) = (NSSelectorFromString(sendOne.selector), NSSelectorFromString(sendMany.selector))
+        let oneMethod = class_getInstanceMethod(NSClassFromString(sendOne.className), oneName)!
+        let manyMethod = class_getInstanceMethod(NSClassFromString(sendMany.className), many)!
+        let runOne = unsafeBitCast(method_getImplementation(oneMethod), to: One.self)
+        let runMany = unsafeBitCast(method_getImplementation(manyMethod), to: Many.self)
+        let one: @convention(block) (AnyObject, AnyObject) -> Void = { [self] service, message in
+            if prepare([message]) { runOne(service, oneName, message) }
         }
-        method_setImplementation(method, imp_implementationWithBlock(block))
+        let group: @convention(block) (AnyObject, AnyObject, UInt) -> Void = { [self] service, messages, status in
+            if prepare(messages as? [AnyObject] ?? []) { runMany(service, many, messages, status) }
+        }
+        method_setImplementation(oneMethod, imp_implementationWithBlock(one))
+        method_setImplementation(manyMethod, imp_implementationWithBlock(group))
+    }
+
+    /// Labels messages about to be sent together. False means they must not be sent.
+    private func prepare(_ messages: [AnyObject]) -> Bool {
+        #if COUNTING
+        log.notice("send step: \(messages.count) messages, label waiting: \(self.guarding.withLock { self.next.label != nil })")
+        #endif
+        guard let first = messages.first else { return true }
+        let chat = chatID(first)
+        let (waiting, label) = guarding.withLock {
+            (next.label, next.take(for: chat, written: get(first, "messageDate") as? Date))
+        }
+        DispatchQueue.main.async { self.refresh() }
+        // Without its chat, there's no telling whether the label was meant for this message.
+        if waiting != nil, chat == nil { refuse(); return false }
+        guard let label else { return true }
+        guard messages.allSatisfy({ apply(label, to: $0) }) else { refuse(); return false }
+        log.notice("label applied: \(label.rawValue) to \(messages.count)")
+        return true
     }
 
     /// Sets the score, then reads it back from the saved form, which is what gets sent.
@@ -112,6 +134,7 @@ final class LabelController {
         guard !CoverController.shared.covering else { return }
         guard let id = openChat().flatMap(chatID) else { return alert("Open a chat first", "The label applies to the next message in the open chat.") }
         guarding.withLock { next.choose(label, chat: id) }
+        log.notice("label chosen: \(label.rawValue)")
         refresh()
     }
 
