@@ -1,6 +1,6 @@
 # Forwarder in Hush
 
-Status: awaiting approval. Brings the owner's separate Forwarder app (`~/Documents/fake-forward`) into Hush. "My call" marks choices Claude made.
+Status: approved 2026-12-30. Brings the owner's separate Forwarder app (`~/Documents/fake-forward`) into Hush. "My call" marks choices Claude made.
 
 ## What it does
 - **Label menu.** Next message: No label, Forwarded, or Forwarded many times. It applies to the next message sent from WhatsApp's own message box, including photos, videos, files and stickers, then switches off.

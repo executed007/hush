@@ -29,7 +29,6 @@ final class CoverController {
             for hook in hooks { log.notice("\(hook.feature, privacy: .public) function found: \(hook.matches)") }
             #if COUNTING
             startCounting()
-            probeVoiceNotes()
             #endif
             watchSleep(on)
             Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [self] _ in refresh(); LabelController.shared.refresh() }

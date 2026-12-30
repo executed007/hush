@@ -41,6 +41,7 @@ final class LabelController {
     func start() {
         available = (needed + [sendOne, sendMany, save, menu]).allSatisfy(\.matches)
         log.notice("label functions found: \(self.available)")
+        log.notice("voice note functions found: \(VoiceNoteSender.shared.available)")
         if available { hookSave(); hookSend() }
         if menu.matches { hookMenu() }
     }
@@ -200,7 +201,10 @@ final class LabelController {
                 UIAction(title: titles[label]!, attributes: off) { [self] _ in choose(label) }
             }
             let group = UIMenu(title: "Label for Next Message", children: labels)
-            builder.insertSibling(UIMenu(title: "Privacy", identifier: .init("local.hush.menu"), children: [group]), afterMenu: .view)
+            let voice = UIAction(title: "Send Audio as Voice Note…", attributes: VoiceNoteSender.shared.available ? [] : .disabled) { _ in
+                VoiceNoteSender.shared.choose()
+            }
+            builder.insertSibling(UIMenu(title: "Privacy", identifier: .init("local.hush.menu"), children: [group, voice]), afterMenu: .view)
         }
         method_setImplementation(method, imp_implementationWithBlock(block))
     }
@@ -215,7 +219,7 @@ final class LabelController {
 
     // MARK: Finding the chat
 
-    private func openChat() -> UIViewController? {
+    func openChat() -> UIViewController? {
         guard let type = NSClassFromString("WAChatViewController") else { return nil }
         func find(_ c: UIViewController) -> UIViewController? {
             if c.isKind(of: type), c.viewIfLoaded?.window != nil { return c }
@@ -231,19 +235,23 @@ final class LabelController {
         return jid as? String ?? get(jid, "stringRepresentation") as? String
     }
 
-    private func get(_ object: AnyObject, _ name: String) -> NSObject? {
+    func get(_ object: AnyObject, _ name: String) -> NSObject? {
         let selector = NSSelectorFromString(name)
         guard object.responds(to: selector) else { return nil }
         return object.perform(selector)?.takeUnretainedValue() as? NSObject
     }
 
-    private func alert(_ title: String, _ text: String) {
+    func alert(_ title: String, _ text: String) {
         let box = UIAlertController(title: title, message: text, preferredStyle: .alert)
         box.addAction(UIAlertAction(title: "OK", style: .default))
+        present(box)
+    }
+
+    func present(_ screen: UIViewController) {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         var top = scenes.compactMap(\.keyWindow).first?.rootViewController
         while let above = top?.presentedViewController { top = above }
-        top?.present(box, animated: true)
+        top?.present(screen, animated: true)
     }
 }
 
